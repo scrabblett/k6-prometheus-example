@@ -25,6 +25,50 @@ services:
       - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
       - grafana-data:/var/lib/grafana
 
+  k6-node-1:
+    image: grafana/k6:latest
+    profiles:
+      - load
+    depends_on:
+      - prometheus
+    environment:
+      NODE_ID: node-1
+      K6_PROMETHEUS_RW_SERVER_URL: http://prometheus:9090/api/v1/write
+      K6_PROMETHEUS_RW_TREND_STATS: ${K6_PROMETHEUS_RW_TREND_STATS:-count,min,max,avg,med,p(25),p(50),p(75),p(80),p(85),p(90),p(95),p(99)}
+    volumes:
+      - ./tests:/tests:ro
+    command:
+      - run
+      - --execution-segment
+      - 0:1/2
+      - --execution-segment-sequence
+      - 0,1/2,1
+      - --out
+      - experimental-prometheus-rw
+      - /tests/petstore.js
+
+  k6-node-2:
+    image: grafana/k6:latest
+    profiles:
+      - load
+    depends_on:
+      - prometheus
+    environment:
+      NODE_ID: node-2
+      K6_PROMETHEUS_RW_SERVER_URL: http://prometheus:9090/api/v1/write
+      K6_PROMETHEUS_RW_TREND_STATS: ${K6_PROMETHEUS_RW_TREND_STATS:-count,min,max,avg,med,p(25),p(50),p(75),p(80),p(85),p(90),p(95),p(99)}
+    volumes:
+      - ./tests:/tests:ro
+    command:
+      - run
+      - --execution-segment
+      - 1/2:1
+      - --execution-segment-sequence
+      - 0,1/2,1
+      - --out
+      - experimental-prometheus-rw
+      - /tests/petstore.js
+
 volumes:
   prometheus-data:
   grafana-data:

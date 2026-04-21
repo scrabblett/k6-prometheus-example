@@ -7,10 +7,11 @@
 - `release_tag`
 - `run_date`
 - `test_suite`
+- `node_id`
 
 ## Что внутри
 
-- `tests/petstore.js` — простой сценарий `k6` с двумя GET-запросами:
+- `tests/petstore.js` — сценарий `k6` с фиксированным общим `10 RPS` (по `5 RPS` на каждый GET):
   - `GET /pet/findByStatus?status=available`
   - `GET /store/inventory`
 - `docker-compose.yml` — поднимает `Prometheus` и `Grafana`
@@ -43,6 +44,7 @@ docker compose up -d
 RELEASE_TAG=release-1.2.3 \
 RUN_DATE=11.04 \
 TEST_SUITE=petstore-smoke \
+NODE_ID=node-1 \
 K6_PROMETHEUS_RW_TREND_STATS=count,min,max,avg,med,p(25),p(50),p(75),p(80),p(85),p(90),p(95),p(99) \
 k6 run \
   --out experimental-prometheus-rw=http://localhost:9090/api/v1/write \
@@ -64,6 +66,7 @@ k6 run \
 - `Release`
 - `Run Date`
 - `Suite`
+- `Node`
 
 Это значения из тегов `k6`, которые приходят в Prometheus как labels.
 
@@ -102,6 +105,27 @@ PETSTORE_BASE_URL=https://petstore.swagger.io/v2 \
 RELEASE_TAG=release-1.2.3 \
 RUN_DATE=11.04 \
 TEST_SUITE=petstore-smoke \
+NODE_ID=node-1 \
 K6_PROMETHEUS_RW_TREND_STATS=count,min,max,avg,med,p(25),p(50),p(75),p(80),p(85),p(90),p(95),p(99) \
 k6 run --out experimental-prometheus-rw=http://localhost:9090/api/v1/write tests/petstore.js
 ```
+
+
+## Distributed execution (2 контейнера)
+
+Для распределенного запуска добавлены 2 сервиса `k6` (`k6-node-1`, `k6-node-2`) с разными `NODE_ID` и сегментами выполнения:
+
+- `k6-node-1` -> `--execution-segment 0:1/2`
+- `k6-node-2` -> `--execution-segment 1/2:1`
+
+Сейчас тест настроен на фиксированный общий `10 RPS` (два сценария по `5 RPS`).
+При запуске в 2 контейнера через execution segments нагрузка делится между нодами (в среднем около `5 RPS` на ноду).
+
+Запуск:
+
+```bash
+docker compose up -d prometheus grafana
+docker compose --profile load up --abort-on-container-exit k6-node-1 k6-node-2
+```
+
+После прогона в Grafana можно фильтровать метрики по переменной `Node` (`node_id`) и смотреть вклад каждой ноды отдельно.

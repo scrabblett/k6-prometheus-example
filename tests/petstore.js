@@ -1,22 +1,34 @@
 import http from 'k6/http';
-import { check, sleep } from 'k6';
+import { check } from 'k6';
+
+const defaultRunDate = () => {
+  const now = new Date();
+  const month = String(now.getMonth() + 1).padStart(2, '0');
+  const day = String(now.getDate()).padStart(2, '0');
+
+  return `${month}.${day}`;
+};
+
+const releaseTag = __ENV.RELEASE_TAG || 'distributed-launch';
+const testSuite = __ENV.TEST_SUITE || 'petstore-regress-k6';
+const runDate = __ENV.RUN_DATE || defaultRunDate();
+const nodeId = __ENV.NODE_ID || 'node-1';
 
 export const options = {
   tags: {
-    release_tag: 'new-remote',
-    test_suite: 'petstore-regress-k6',
-    run_date: '12-04'
+    release_tag: releaseTag,
+    test_suite: testSuite,
+    run_date: runDate,
+    node_id: nodeId,
   },
   scenarios: {
     petstore_load: {
-      executor: 'ramping-vus',
-      startVUs: 1,
-      stages: [
-        { duration: '5s', target: 5 },
-        { duration: '10s', target: 5 },
-        { duration: '5s', target: 0 },
-      ],
-      gracefulRampDown: '10s',
+      executor: 'constant-arrival-rate',
+      rate: 10,
+      timeUnit: '1s',
+      duration: '10s',
+      preAllocatedVUs: 20,
+      maxVUs: 100,
     },
   },
   thresholds: {
@@ -45,6 +57,4 @@ export default function () {
   check(inventory, {
     'store inventory: status is 200': (res) => res.status === 200,
   });
-
-  sleep(1);
 }
